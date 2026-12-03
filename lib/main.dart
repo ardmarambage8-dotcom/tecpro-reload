@@ -192,7 +192,7 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
     if (phone.length < 9 || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('කරුණාකර නිවැරදි දුරකථන අංකයක් සහ මුදලක් ඇතුළත් කරන්න.'),
+          content: Text('Please enter a valid mobile number and amount.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -296,6 +296,48 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
     } catch (_) {}
   }
 
+  void _showAboutDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.bolt, color: Color(0xFF0D47A1)),
+            SizedBox(width: 8),
+            Text('About TecPro Reload', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ],
+        ),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Retailer USSD Reload & Credit Management System', style: TextStyle(color: Colors.black87)),
+            SizedBox(height: 12),
+            Divider(),
+            SizedBox(height: 8),
+            Text('Version: 1.0.0', style: TextStyle(fontSize: 13, color: Colors.grey)),
+            SizedBox(height: 12),
+            Text('Developed By:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0D47A1))),
+            SizedBox(height: 4),
+            Text('Aruna Ruwandipa', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            SizedBox(height: 4),
+            SelectableText(
+              'arunaruwandeepamarambage@gmail.com',
+              style: TextStyle(fontSize: 13, color: Colors.blueGrey),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('CLOSE', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Color _networkColor(String net) {
     switch (net) {
       case 'Dialog':
@@ -329,7 +371,13 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh Data',
             onPressed: _fetchTransactions,
+          ),
+          IconButton(
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'About',
+            onPressed: _showAboutDialog,
           ),
         ],
       ),
@@ -442,7 +490,7 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
             children: [
               Expanded(
                 child: RadioListTile<String>(
-                  title: const Text('Cash (අත්පිට)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  title: const Text('Cash', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   value: 'Cash',
                   groupValue: _paymentType,
                   onChanged: (v) => setState(() => _paymentType = v!),
@@ -450,7 +498,7 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
               ),
               Expanded(
                 child: RadioListTile<String>(
-                  title: const Text('Credit (ණයට)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.red)),
+                  title: const Text('Credit', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
                   value: 'Credit',
                   groupValue: _paymentType,
                   onChanged: (v) => setState(() => _paymentType = v!),
@@ -462,7 +510,7 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
             TextField(
               controller: _customerController,
               decoration: InputDecoration(
-                labelText: 'Customer Name (ණය ගත් කෙනාගේ නම)',
+                labelText: 'Customer Name',
                 prefixIcon: const Icon(Icons.person),
                 filled: true,
                 fillColor: Colors.white,
@@ -495,7 +543,7 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
             height: 44,
             child: OutlinedButton.icon(
               icon: const Icon(Icons.save_alt),
-              label: const Text('Save Record Only (මැෂින් එකෙන් දැම්මා නම්)'),
+              label: const Text('Save Record Only (Machine Reload)'),
               onPressed: _isSending ? null : () => _sendReload(dialUssd: false),
             ),
           ),
@@ -585,6 +633,35 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
               icon: const Icon(Icons.save),
               label: const Text('SAVE SETTINGS'),
               onPressed: _saveSettings,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Card(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.info_outline, color: Color(0xFF0D47A1), size: 20),
+                      SizedBox(width: 8),
+                      Text('About', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF0A2540))),
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  const Text('TecPro Reload v1.0.0', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 6),
+                  const Text('Developer: Aruna Ruwandipa', style: TextStyle(fontSize: 13, color: Colors.black87)),
+                  const SizedBox(height: 2),
+                  const SelectableText(
+                    'Email: arunaruwandeepamarambage@gmail.com',
+                    style: TextStyle(fontSize: 13, color: Colors.blueGrey),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
