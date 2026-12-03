@@ -20,14 +20,20 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Create Android Project Files
+      - name: Prepare App Icon & Android Files
         run: |
+          if [ -f "assets/icon.png.jpg" ]; then
+            cp assets/icon.png.jpg assets/icon.png
+          fi
           flutter create --platforms=android --org com.tecpro.reload --project-name tecpro_reload .
 
-      - name: Get Dependencies & Build APK
+      - name: Get Dependencies & Generate TPR App Icon
         run: |
           flutter pub get
-          flutter build apk --release
+          dart run flutter_launcher_icons
+
+      - name: Build Release APK
+        run: flutter build apk --release
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
