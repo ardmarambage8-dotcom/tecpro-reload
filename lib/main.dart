@@ -635,35 +635,6 @@ class _ReloadHomeScreenState extends State<ReloadHomeScreen> {
               onPressed: _saveSettings,
             ),
           ),
-          const SizedBox(height: 24),
-          Card(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.info_outline, color: Color(0xFF0D47A1), size: 20),
-                      SizedBox(width: 8),
-                      Text('About', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF0A2540))),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  const Text('TecPro Reload v1.0.0', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  const SizedBox(height: 6),
-                  const Text('Developer: Aruna Ruwandipa', style: TextStyle(fontSize: 13, color: Colors.black87)),
-                  const SizedBox(height: 2),
-                  const SelectableText(
-                    'Email: arunaruwandeepamarambage@gmail.com',
-                    style: TextStyle(fontSize: 13, color: Colors.blueGrey),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
