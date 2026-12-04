@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -39,13 +40,522 @@ class TecProReloadApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF4F6FA),
       ),
-      home: const MainHomeScreen(),
+      home: const LicenseGateScreen(),
+    );
+  }
+}
+
+class LicenseGateScreen extends StatefulWidget {
+  const LicenseGateScreen({super.key});
+
+  @override
+  State<LicenseGateScreen> createState() => _LicenseGateScreenState();
+}
+
+class _LicenseGateScreenState extends State<LicenseGateScreen> {
+  bool _checking = true;
+  bool _isActivated = false;
+  String _licenseKey = '';
+  String _shopName = '';
+  String _deviceId = '';
+
+  final _shopController = TextEditingController();
+  final _keyController = TextEditingController();
+  bool _activating = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _initDeviceAndCheckLicense();
+  }
+
+  Future<void> _initDeviceAndCheckLicense() async {
+    final prefs = await SharedPreferences.getInstance();
+    var devId = prefs.getString('tecpro_device_id');
+    if (devId == null || devId.isEmpty) {
+      final rnd = Random();
+      devId = 'DEV_${DateTime.now().millisecondsSinceEpoch}_${rnd.nextInt(99999)}';
+      await prefs.setString('tecpro_device_id', devId);
+    }
+
+    final savedKey = prefs.getString('tecpro_license_key') ?? '';
+    final savedShop = prefs.getString('tecpro_shop_name') ?? '';
+
+    if (savedKey.isNotEmpty && isFirebaseReady) {
+      try {
+        final snap = await FirebaseDatabase.instance
+            .ref('licenses/$savedKey')
+            .get()
+            .timeout(const Duration(seconds: 6));
+        final val = snap.value;
+        if (val == devId) {
+          setState(() {
+            _deviceId = devId!;
+            _licenseKey = savedKey;
+            _shopName = savedShop;
+            _isActivated = true;
+            _checking = false;
+          });
+          return;
+        } else if (val != null && val != true && val != devId) {
+          await prefs.remove('tecpro_license_key');
+        } else {
+          setState(() {
+            _deviceId = devId!;
+            _licenseKey = savedKey;
+            _shopName = savedShop;
+            _isActivated = true;
+            _checking = false;
+          });
+          return;
+        }
+      } catch (_) {
+        setState(() {
+          _deviceId = devId!;
+          _licenseKey = savedKey;
+          _shopName = savedShop;
+          _isActivated = true;
+          _checking = false;
+        });
+        return;
+      }
+    }
+
+    setState(() {
+      _deviceId = devId!;
+      _checking = false;
+    });
+  }
+
+  Future<void> _activateApp() async {
+    final shop = _shopController.text.trim();
+    final key = _keyController.text.trim().toUpperCase();
+
+    if (shop.isEmpty || key.isEmpty) {
+      setState(() => _errorText = 'Please enter both Shop Name and License Key.');
+      return;
+    }
+    if (!isFirebaseReady) {
+      setState(() => _errorText = 'No internet connection. Connect internet to activate.');
+      return;
+    }
+
+    setState(() {
+      _activating = true;
+      _errorText = null;
+    });
+
+    try {
+      final ref = FirebaseDatabase.instance.ref('licenses/$key');
+      final snap = await ref.get().timeout(const Duration(seconds: 8));
+
+      if (!snap.exists || snap.value == null || snap.value == false) {
+        setState(() {
+          _activating = false;
+          _errorText = 'Invalid or Disabled License Key!';
+        });
+        return;
+      }
+
+      final currentVal = snap.value.toString();
+      if (currentVal != 'true' && currentVal != _deviceId) {
+        setState(() {
+          _activating = false;
+          _errorText = 'This License Key is already used on another phone!';
+        });
+        return;
+      }
+
+      await ref.set(_deviceId);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('tecpro_license_key', key);
+      await prefs.setString('tecpro_shop_name', shop);
+
+      setState(() {
+        _licenseKey = key;
+        _shopName = shop;
+        _isActivated = true;
+        _activating = false;
+      });
+    } catch (e) {
+      setState(() {
+        _activating = false;
+        _errorText = 'Activation failed. Check internet and try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_isActivated) {
+      return PinLockGateScreen(licenseKey: _licenseKey, shopName: _shopName);
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0D47A1),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            elevation: 6,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.verified_user, size: 56, color: Color(0xFF0D47A1)),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'TecPro Reload Activation',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Enter your Shop Name and License Key to activate this device.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _shopController,
+                    decoration: InputDecoration(
+                      labelText: 'Shop Name',
+                      prefixIcon: const Icon(Icons.store),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _keyController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: 'License Key (e.g. SHOP001)',
+                      prefixIcon: const Icon(Icons.vpn_key),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  if (_errorText != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _errorText!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0D47A1),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _activating ? null : _activateApp,
+                    child: _activating
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Text('ACTIVATE APP', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PinLockGateScreen extends StatefulWidget {
+  final String licenseKey;
+  final String shopName;
+
+  const PinLockGateScreen({
+    super.key,
+    required this.licenseKey,
+    required this.shopName,
+  });
+
+  @override
+  State<PinLockGateScreen> createState() => _PinLockGateScreenState();
+}
+
+class _PinLockGateScreenState extends State<PinLockGateScreen> with WidgetsBindingObserver {
+  String? _savedPin;
+  bool _loading = true;
+  bool _unlocked = false;
+  String _enteredPin = '';
+  String _firstSetupPin = '';
+  bool _confirmingSetup = false;
+  String _errorMsg = '';
+  bool _ignoreNextResume = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadPin();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _savedPin != null && _unlocked) {
+      if (_ignoreNextResume) return;
+      setState(() {
+        _unlocked = false;
+        _enteredPin = '';
+        _errorMsg = '';
+      });
+    }
+  }
+
+  Future<void> _loadPin() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _savedPin = prefs.getString('tecpro_app_pin');
+      _loading = false;
+    });
+  }
+
+  Future<void> _onDigitTap(String digit) async {
+    if (_enteredPin.length >= 4) return;
+    setState(() {
+      _enteredPin += digit;
+      _errorMsg = '';
+    });
+
+    if (_enteredPin.length == 4) {
+      await Future.delayed(const Duration(milliseconds: 120));
+      if (_savedPin == null) {
+        // Creating a new 4-digit PIN
+        if (!_confirmingSetup) {
+          setState(() {
+            _firstSetupPin = _enteredPin;
+            _enteredPin = '';
+            _confirmingSetup = true;
+          });
+        } else {
+          if (_enteredPin == _firstSetupPin) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('tecpro_app_pin', _enteredPin);
+            setState(() {
+              _savedPin = _enteredPin;
+              _unlocked = true;
+              _enteredPin = '';
+              _confirmingSetup = false;
+            });
+          } else {
+            setState(() {
+              _enteredPin = '';
+              _firstSetupPin = '';
+              _confirmingSetup = false;
+              _errorMsg = 'PINs did not match. Try again.';
+            });
+          }
+        }
+      } else {
+        // Verifying existing PIN
+        if (_enteredPin == _savedPin) {
+          setState(() {
+            _unlocked = true;
+            _enteredPin = '';
+          });
+        } else {
+          setState(() {
+            _enteredPin = '';
+            _errorMsg = 'Incorrect PIN!';
+          });
+        }
+      }
+    }
+  }
+
+  void _onBackspace() {
+    if (_enteredPin.isNotEmpty) {
+      setState(() {
+        _enteredPin = _enteredPin.substring(0, _enteredPin.length - 1);
+        _errorMsg = '';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (_unlocked) {
+      return MainHomeScreen(
+        licenseKey: widget.licenseKey,
+        shopName: widget.shopName,
+        onDialerLaunch: (bool launching) {
+          _ignoreNextResume = launching;
+        },
+        onChangePinRequested: () async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('tecpro_app_pin');
+          setState(() {
+            _savedPin = null;
+            _unlocked = false;
+            _enteredPin = '';
+            _firstSetupPin = '';
+            _confirmingSetup = false;
+            _errorMsg = '';
+          });
+        },
+      );
+    }
+
+    String titleText;
+    String subText;
+    if (_savedPin == null) {
+      titleText = _confirmingSetup ? 'Confirm 4-Digit PIN' : 'Create 4-Digit App PIN';
+      subText = _confirmingSetup
+          ? 'Re-enter the same PIN to confirm'
+          : 'Set a security PIN to protect your shop account';
+    } else {
+      titleText = widget.shopName.isNotEmpty ? widget.shopName : 'TecPro Reload';
+      subText = 'Enter 4-Digit PIN to Unlock';
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0D47A1),
+      body: SafeArea(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline, size: 54, color: Colors.white),
+            const SizedBox(height: 12),
+            Text(
+              titleText,
+              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subText,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(4, (i) {
+                final filled = i < _enteredPin.length;
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: filled ? Colors.white : Colors.white24,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 22,
+              child: Text(
+                _errorMsg,
+                style: const TextStyle(color: Colors.yellowAccent, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildKeypad(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKeypad() {
+    final rows = [
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+      ['', '0', 'DEL'],
+    ];
+
+    return Column(
+      children: rows.map((row) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: row.map((key) {
+              if (key.isEmpty) {
+                return const SizedBox(width: 84, height: 64);
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(36),
+                  onTap: () {
+                    if (key == 'DEL') {
+                      _onBackspace();
+                    } else {
+                      _onDigitTap(key);
+                    }
+                  },
+                  child: Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(0.15),
+                    ),
+                    alignment: Alignment.center,
+                    child: key == 'DEL'
+                        ? const Icon(Icons.backspace_outlined, color: Colors.white, size: 24)
+                        : Text(
+                            key,
+                            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                          ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      }).toList(),
     );
   }
 }
 
 class MainHomeScreen extends StatefulWidget {
-  const MainHomeScreen({super.key});
+  final String licenseKey;
+  final String shopName;
+  final ValueChanged<bool> onDialerLaunch;
+  final VoidCallback onChangePinRequested;
+
+  const MainHomeScreen({
+    super.key,
+    required this.licenseKey,
+    required this.shopName,
+    required this.onDialerLaunch,
+    required this.onChangePinRequested,
+  });
 
   @override
   State<MainHomeScreen> createState() => _MainHomeScreenState();
@@ -84,8 +594,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     'Airtel': TextEditingController(text: '1234'),
   };
 
-  DatabaseReference? get _dbRef =>
-      isFirebaseReady ? FirebaseDatabase.instance.ref('reloads') : null;
+  DatabaseReference? get _dbRef => isFirebaseReady
+      ? FirebaseDatabase.instance.ref('reloads/${widget.licenseKey}')
+      : null;
 
   List _transactions = [];
 
@@ -158,6 +669,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _waitingForDialerReturn && _pendingReload != null) {
       _waitingForDialerReturn = false;
+      widget.onDialerLaunch(false);
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted && _pendingReload != null) {
           _showReloadConfirmationDialog();
@@ -301,6 +813,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
     _pendingReload = recordData;
     _waitingForDialerReturn = true;
+    widget.onDialerLaunch(true);
 
     final ussd = _buildUssdCode(phone, amountText);
     final encodedUssd = Uri.encodeComponent(ussd);
@@ -310,6 +823,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       await launchUrl(uri);
     } else {
       _waitingForDialerReturn = false;
+      widget.onDialerLaunch(false);
       if (!mounted) return;
       _showReloadConfirmationDialog();
     }
@@ -547,11 +1061,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       appBar: AppBar(
         backgroundColor: const Color(0xFF0D47A1),
         foregroundColor: Colors.white,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('TecPro Reload', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
-            Text('Retailer USSD & Credit Manager', style: TextStyle(fontSize: 11, color: Colors.white70)),
+            Text(
+              widget.shopName.isNotEmpty ? widget.shopName : 'TecPro Reload',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+            ),
+            Text(
+              'TecPro Reload • ID: ${widget.licenseKey}',
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
+            ),
           ],
         ),
         actions: [
@@ -815,6 +1335,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 20),
       children: [
+        Card(
+          color: const Color(0xFFE3F2FD),
+          margin: const EdgeInsets.only(bottom: 14),
+          child: ListTile(
+            leading: const Icon(Icons.lock_reset, color: Color(0xFF0D47A1)),
+            title: const Text('App Security PIN', style: TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: const Text('Change your 4-digit unlock PIN'),
+            trailing: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D47A1),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: widget.onChangePinRequested,
+              child: const Text('CHANGE PIN'),
+            ),
+          ),
+        ),
         const Text('Retailer USSD & PIN Configuration', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         const Text('Use {num} for Phone, {amt} for Amount, {pin} for PIN', style: TextStyle(fontSize: 12, color: Colors.black54)),
