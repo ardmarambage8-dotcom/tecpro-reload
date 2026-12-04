@@ -27,6 +27,10 @@ jobs:
           fi
           flutter create --platforms=android --org com.tecpro.reload --project-name tecpro_reload .
 
+      - name: Add Dialer Query Permission to AndroidManifest
+        run: |
+          sed -i 's/<application/<queries><intent><action android:name="android.intent.action.DIAL" \/><data android:scheme="tel" \/><\/intent><\/queries><application/' android/app/src/main/AndroidManifest.xml
+
       - name: Get Dependencies & Generate TPR App Icon
         run: |
           flutter pub get
