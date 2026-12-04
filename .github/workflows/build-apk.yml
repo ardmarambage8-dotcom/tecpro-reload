@@ -36,7 +36,7 @@ jobs:
         run: |
           flutter pub add firebase_core firebase_database url_launcher shared_preferences
 
-      - name: Fix AndroidManifest and Gradle Build Settings
+      - name: Configure AndroidManifest, Firebase and Gradle
         run: |
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
