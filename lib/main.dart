@@ -38,9 +38,9 @@ class MainHomeScreen extends StatefulWidget {
 class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _amountController = TextEditingController();
-  final TextEditingController _customerNameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _customerNameController = TextEditingController();
 
   String _selectedNetwork = 'Dialog';
   bool _isCredit = false;
@@ -53,14 +53,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   double? _lastSavedAmount;
   String? _lastSavedPhone;
 
-  final Map<String, TextEditingController> _ussdControllers = {
+  final _ussdControllers = {
     'Dialog': TextEditingController(text: '*123*{num}*{amt}*{pin}#'),
     'Mobitel': TextEditingController(text: '*102*{num}*{amt}*{pin}#'),
     'Hutch': TextEditingController(text: '*344*{num}*{amt}*{pin}#'),
     'Airtel': TextEditingController(text: '*555*{num}*{amt}*{pin}#'),
   };
 
-  final Map<String, TextEditingController> _pinControllers = {
+  final _pinControllers = {
     'Dialog': TextEditingController(text: '1234'),
     'Mobitel': TextEditingController(text: '1234'),
     'Hutch': TextEditingController(text: '1234'),
@@ -68,7 +68,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   };
 
   final DatabaseReference _dbRef = FirebaseDatabase.instance.ref('reloads');
-  List> _transactions = [];
+  List _transactions = [];
 
   @override
   void initState() {
@@ -123,16 +123,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
   void _listenToTransactions() {
     _dbRef.onValue.listen((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>?;
-      if (data == null) {
+      final raw = event.snapshot.value;
+      if (raw == null || raw is! Map) {
         setState(() => _transactions = []);
         return;
       }
-      final List> loaded = [];
-      data.forEach((key, value) {
-        final item = Map<String, dynamic>.from(value as Map);
-        item['key'] = key;
-        loaded.add(item);
+      var loaded = [];
+      raw.forEach((key, value) {
+        if (value is Map) {
+          final item = Map<String, dynamic>.from(value);
+          item['key'] = key;
+          loaded.add(item);
+        }
       });
       loaded.sort((a, b) => (b['timestamp'] ?? 0).compareTo(a['timestamp'] ?? 0));
       setState(() => _transactions = loaded);
