@@ -543,6 +543,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: const Color(0xFF0D47A1),
         foregroundColor: Colors.white,
@@ -650,134 +651,122 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
   Widget _buildReloadTab() {
     final netColor = _getNetworkColor(_selectedNetwork);
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            controller: _reloadScrollController,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: ['Dialog', 'Mobitel', 'Hutch', 'Airtel'].map((net) {
-                    final isSel = _selectedNetwork == net;
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: ChoiceChip(
-                          label: Center(child: Text(net, style: TextStyle(fontSize: 12, color: isSel ? Colors.white : Colors.black87, fontWeight: FontWeight.bold))),
-                          selected: isSel,
-                          selectedColor: _getNetworkColor(net),
-                          onSelected: (_) => setState(() => _selectedNetwork = net),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  maxLength: 10,
-                  onChanged: _detectNetwork,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5),
-                  decoration: InputDecoration(
-                    labelText: 'Customer Mobile Number',
-                    hintText: '07XXXXXXXX',
-                    prefixIcon: Icon(Icons.phone_android, color: netColor),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return SingleChildScrollView(
+      controller: _reloadScrollController,
+      padding: EdgeInsets.fromLTRB(16, 14, 16, bottomInset + 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: ['Dialog', 'Mobitel', 'Hutch', 'Airtel'].map((net) {
+              final isSel = _selectedNetwork == net;
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: ChoiceChip(
+                    label: Center(child: Text(net, style: TextStyle(fontSize: 12, color: isSel ? Colors.white : Colors.black87, fontWeight: FontWeight.bold))),
+                    selected: isSel,
+                    selectedColor: _getNetworkColor(net),
+                    onSelected: (_) => setState(() => _selectedNetwork = net),
                   ),
                 ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _amountController,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  decoration: InputDecoration(
-                    labelText: 'Reload Amount (Rs.)',
-                    prefixIcon: const Icon(Icons.payments_outlined),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [50, 100, 150, 200, 300, 500, 1000].map((amt) {
-                    return ActionChip(
-                      label: Text('Rs. $amt', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      onPressed: () => setState(() => _amountController.text = amt.toString()),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  elevation: 0,
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  child: SwitchListTile(
-                    title: const Text('Mark as Credit', style: TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: const Text('Customer will pay later'),
-                    value: _isCredit,
-                    activeColor: Colors.orange.shade800,
-                    onChanged: (val) => setState(() => _isCredit = val),
-                  ),
-                ),
-                if (_isCredit) ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _customerNameController,
-                    decoration: InputDecoration(
-                      labelText: 'Customer Name (Optional)',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ],
-              ],
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            onChanged: _detectNetwork,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+            decoration: InputDecoration(
+              labelText: 'Customer Mobile Number',
+              hintText: '07XXXXXXXX',
+              prefixIcon: Icon(Icons.phone_android, color: netColor),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
-        ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          color: const Color(0xFFF4F6FA),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: netColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: _isLoading ? null : () => _initiateReload(dialUssd: true),
-                icon: const Icon(Icons.call),
-                label: Text(
-                  'SEND ${_selectedNetwork.toUpperCase()} RELOAD',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: _isLoading ? null : () => _initiateReload(dialUssd: false),
-                icon: const Icon(Icons.save_alt),
-                label: const Text('Save Record Only (Machine Reload)'),
-              ),
-            ],
+          const SizedBox(height: 6),
+          TextField(
+            controller: _amountController,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            decoration: InputDecoration(
+              labelText: 'Reload Amount (Rs.)',
+              prefixIcon: const Icon(Icons.payments_outlined),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [50, 100, 150, 200, 300, 500, 1000].map((amt) {
+              return ActionChip(
+                label: Text('Rs. $amt', style: const TextStyle(fontWeight: FontWeight.bold)),
+                onPressed: () => setState(() => _amountController.text = amt.toString()),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            elevation: 0,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            child: SwitchListTile(
+              title: const Text('Mark as Credit', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Customer will pay later'),
+              value: _isCredit,
+              activeColor: Colors.orange.shade800,
+              onChanged: (val) => setState(() => _isCredit = val),
+            ),
+          ),
+          if (_isCredit) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _customerNameController,
+              decoration: InputDecoration(
+                labelText: 'Customer Name (Optional)',
+                prefixIcon: const Icon(Icons.person_outline),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: netColor,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: _isLoading ? null : () => _initiateReload(dialUssd: true),
+            icon: const Icon(Icons.call),
+            label: Text(
+              'SEND ${_selectedNetwork.toUpperCase()} RELOAD',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: _isLoading ? null : () => _initiateReload(dialUssd: false),
+            icon: const Icon(Icons.save_alt),
+            label: const Text('Save Record Only (Machine Reload)'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -822,8 +811,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   }
 
   Widget _buildSettingsTab() {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 20),
       children: [
         const Text('Retailer USSD & PIN Configuration', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
