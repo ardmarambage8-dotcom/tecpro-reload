@@ -29,6 +29,10 @@ jobs:
           fi
           flutter create --platforms=android --org com.tecpro.reload --project-name tecpro_reload .
 
+      - name: Add Required Packages
+        run: |
+          flutter pub add firebase_core firebase_database url_launcher shared_preferences
+
       - name: Add Dialer Query and Internet Permissions
         run: |
           python3 -c '
