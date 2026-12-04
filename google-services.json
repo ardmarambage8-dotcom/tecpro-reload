@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "1085710292409",
+    "firebase_url": "https://tecprorealod-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "tecprorealod",
+    "storage_bucket": "tecprorealod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1085710292409:android:65562b30756dde6b341268",
+        "android_client_info": {
+          "package_name": "com.tecpro.reload.tecpro_reload"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyDZCXCzHHOsiaHt-dAlaGGuLtj4CB17g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
