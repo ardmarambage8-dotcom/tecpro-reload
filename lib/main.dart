@@ -46,11 +46,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   bool _isCredit = false;
   bool _isLoading = false;
 
-  // Pending reload confirmation state
   Map<String, dynamic>? _pendingReload;
   bool _waitingForDialerReturn = false;
 
-  // Last saved record key for instant UNDO
   String? _lastSavedKey;
   double? _lastSavedAmount;
   String? _lastSavedPhone;
@@ -89,7 +87,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     super.dispose();
   }
 
-  // Detect when shopkeeper returns from Phone Dialer
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _waitingForDialerReturn && _pendingReload != null) {
@@ -210,12 +207,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     };
 
     if (!dialUssd) {
-      // Machine reload saves directly with instant UNDO option
       await _commitReloadToDatabase(recordData);
       return;
     }
 
-    // Store pending reload and open dialer
     _pendingReload = recordData;
     _waitingForDialerReturn = true;
 
