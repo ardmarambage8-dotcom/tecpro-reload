@@ -6,7 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  try {
+    await Firebase.initializeApp().timeout(const Duration(seconds: 5));
+  } catch (e) {
+    debugPrint('Firebase init warning: $e');
+  }
   runApp(const TecProReloadApp());
 }
 
