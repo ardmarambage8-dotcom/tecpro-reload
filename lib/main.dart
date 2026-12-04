@@ -4,12 +4,15 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+bool isFirebaseReady = false;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp().timeout(const Duration(seconds: 5));
+    await Firebase.initializeApp().timeout(const Duration(seconds: 6));
+    isFirebaseReady = true;
   } catch (e) {
-    debugPrint('Firebase init warning: $e');
+    debugPrint('Firebase init error: $e');
   }
   runApp(const TecProReloadApp());
 }
@@ -71,7 +74,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     'Airtel': TextEditingController(text: '1234'),
   };
 
-  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref('reloads');
+  DatabaseReference? get _dbRef =>
+      isFirebaseReady ? FirebaseDatabase.instance.ref('reloads') : null;
+
   List _transactions = [];
 
   @override
@@ -126,10 +131,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   }
 
   void _listenToTransactions() {
-    _dbRef.onValue.listen((event) {
+    final ref = _dbRef;
+    if (ref == null) return;
+    ref.onValue.listen((event) {
       final raw = event.snapshot.value;
       if (raw == null || raw is! Map) {
-        setState(() => _transactions = []);
+        if (mounted) setState(() => _transactions = []);
         return;
       }
       var loaded = [];
@@ -141,7 +148,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         }
       });
       loaded.sort((a, b) => (b['timestamp'] ?? 0).compareTo(a['timestamp'] ?? 0));
-      setState(() => _transactions = loaded);
+      if (mounted) setState(() => _transactions = loaded);
     });
   }
 
@@ -284,9 +291,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _commitReloadToDatabase(Map<String, dynamic> recordData) async {
+    final ref = _dbRef;
+    if (ref == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Firebase not connected!'), backgroundColor: Colors.red),
+      );
+      return;
+    }
     setState(() => _isLoading = true);
     try {
-      final newRef = _dbRef.push();
+      final newRef = ref.push();
       await newRef.set(recordData);
 
       setState(() {
@@ -324,7 +338,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _undoLastReload() async {
-    if (_lastSavedKey == null) return;
+    final ref = _dbRef;
+    if (_lastSavedKey == null || ref == null) return;
     final keyToDelete = _lastSavedKey!;
     final amt = _lastSavedAmount ?? 0;
     setState(() {
@@ -332,7 +347,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       _lastSavedAmount = null;
       _lastSavedPhone = null;
     });
-    await _dbRef.child(keyToDelete).remove();
+    await ref.child(keyToDelete).remove();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -343,7 +358,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _deleteTransaction(String key) async {
-    await _dbRef.child(key).remove();
+    final ref = _dbRef;
+    if (ref == null) return;
+    await ref.child(key).remove();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Record deleted'), backgroundColor: Colors.redAccent),
@@ -351,7 +368,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _settleCredit(String key) async {
-    await _dbRef.child(key).update({'settled': true, 'isCredit': false});
+    final ref = _dbRef;
+    if (ref == null) return;
+    await ref.child(key).update({'settled': true, 'isCredit': false});
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Credit Settled & Added to Cash!'), backgroundColor: Colors.green),
