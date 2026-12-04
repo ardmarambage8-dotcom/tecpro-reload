@@ -9,7 +9,15 @@ bool isFirebaseReady = false;
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp().timeout(const Duration(seconds: 6));
+    await Firebase.initializeApp(
+      options: const FirebaseOptions(
+        apiKey: 'AIzaSyCyDZCXCzHHOsiaHt-dAlaGGuLtj4CB17g',
+        appId: '1:1085710292409:android:65562b30756dde6b341268',
+        messagingSenderId: '1085710292409',
+        projectId: 'tecprorealod',
+        databaseURL: 'https://tecprorealod-default-rtdb.asia-southeast1.firebasedatabase.app',
+      ),
+    ).timeout(const Duration(seconds: 6));
     isFirebaseReady = true;
   } catch (e) {
     debugPrint('Firebase init error: $e');
