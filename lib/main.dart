@@ -203,6 +203,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         .replaceAll('{pin}', pin);
   }
 
+  void _clearInputFields() {
+    _phoneController.clear();
+    _amountController.clear();
+    _customerNameController.clear();
+    _isCredit = false;
+    FocusScope.of(context).unfocus();
+  }
+
   Future<void> _initiateReload({required bool dialUssd}) async {
     final phone = _phoneController.text.trim();
     final amountText = _amountController.text.trim();
@@ -315,10 +323,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         _lastSavedKey = newRef.key;
         _lastSavedAmount = (recordData['amount'] as num).toDouble();
         _lastSavedPhone = recordData['phone'];
-        _phoneController.clear();
-        _amountController.clear();
-        _customerNameController.clear();
-        _isCredit = false;
+        _clearInputFields();
       });
 
       if (!mounted) return;
@@ -341,7 +346,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         SnackBar(content: Text('Save Error: $e'), backgroundColor: Colors.red),
       );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -435,7 +440,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       ),
       body: Column(
         children: [
-          _buildSummaryHeader(),
+          if (_selectedIndex == 0) _buildSummaryHeader(),
           Expanded(
             child: IndexedStack(
               index: _selectedIndex,
@@ -583,7 +588,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
             color: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             child: SwitchListTile(
-              title: const Text('Mark as Credit (ණයට)', style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text('Mark as Credit', style: TextStyle(fontWeight: FontWeight.bold)),
               subtitle: const Text('Customer will pay later'),
               value: _isCredit,
               activeColor: Colors.orange.shade800,
