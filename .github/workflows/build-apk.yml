@@ -2,7 +2,9 @@ name: Build TecPro Reload Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 jobs:
@@ -20,18 +22,23 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Prepare App Icon & Android Files
+      - name: Prepare App Icon and Android Files
         run: |
           if [ -f "assets/icon.png.jpg" ]; then
             cp assets/icon.png.jpg assets/icon.png
           fi
           flutter create --platforms=android --org com.tecpro.reload --project-name tecpro_reload .
 
-      - name: Add Dialer Query Permission to AndroidManifest
+      - name: Add Dialer Query and Internet Permissions
         run: |
-          sed -i 's/<application/<queries><intent><action android:name="android.intent.action.DIAL" \/><data android:scheme="tel" \/><\/intent><\/queries><application/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          q = "<uses-permission android:name=\"android.permission.INTERNET\"/><queries><intent><action android:name=\"android.intent.action.DIAL\"/><data android:scheme=\"tel\"/></intent></queries>"
+          open(p, "w").write(s.replace("<application", q + "<application", 1))
+          '
 
-      - name: Get Dependencies & Generate TPR App Icon
+      - name: Get Dependencies and Generate App Icon
         run: |
           flutter pub get
           dart run flutter_launcher_icons
