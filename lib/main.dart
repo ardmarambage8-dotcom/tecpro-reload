@@ -107,6 +107,20 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     super.dispose();
   }
 
+  void _showQuickNotice(String message, Color bgColor) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: const TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: bgColor,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _waitingForDialerReturn && _pendingReload != null) {
@@ -135,14 +149,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       await prefs.setString('ussd_$net', _ussdControllers[net]!.text.trim());
       await prefs.setString('pin_$net', _pinControllers[net]!.text.trim());
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('USSD & PIN Settings Saved!'),
-        backgroundColor: Colors.green,
-        duration: Duration(seconds: 2),
-      ),
-    );
+    _showQuickNotice('USSD & PIN Settings Saved!', Colors.green);
   }
 
   void _listenToTransactions() {
@@ -215,7 +222,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     _amountController.clear();
     _customerNameController.clear();
     _isCredit = false;
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   Future<void> _initiateReload({required bool dialUssd}) async {
@@ -223,13 +230,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     final amountText = _amountController.text.trim();
 
     if (phone.length < 9 || amountText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a valid mobile number and amount'),
-          backgroundColor: Colors.red,
-          duration: Duration(seconds: 2),
-        ),
-      );
+      _showQuickNotice('Please enter a valid mobile number and amount', Colors.red);
       return;
     }
 
@@ -292,13 +293,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
             onPressed: () {
               setState(() => _pendingReload = null);
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Reload Cancelled - Amount NOT added'),
-                  backgroundColor: Colors.orange,
-                  duration: Duration(seconds: 2),
-                ),
-              );
+              _showQuickNotice('Reload Cancelled - Amount NOT added', Colors.orange);
             },
             icon: const Icon(Icons.close, color: Colors.red),
             label: const Text('FAILED (Cancel)', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
@@ -324,13 +319,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   Future<void> _commitReloadToDatabase(Map<String, dynamic> recordData) async {
     final ref = _dbRef;
     if (ref == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Firebase not connected!'),
-          backgroundColor: Colors.red,
-          duration: Duration(seconds: 2),
-        ),
-      );
+      _showQuickNotice('Firebase not connected!', Colors.red);
       return;
     }
     setState(() => _isLoading = true);
@@ -346,7 +335,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         _clearInputFields();
       });
 
-      // Auto-hide top UNDO button after 10 seconds
       _undoHideTimer = Timer(const Duration(seconds: 10), () {
         if (mounted) {
           setState(() {
@@ -357,24 +345,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         }
       });
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 2),
-          backgroundColor: const Color(0xFF1B5E20),
-          content: Text('Saved Rs. ${_lastSavedAmount!.toStringAsFixed(0)} ($_lastSavedPhone)'),
-        ),
+      _showQuickNotice(
+        'Saved Rs. ${_lastSavedAmount!.toStringAsFixed(0)} ($_lastSavedPhone)',
+        const Color(0xFF1B5E20),
       );
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Save Error: $e'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+      _showQuickNotice('Save Error: $e', Colors.red);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -392,43 +368,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       _lastSavedPhone = null;
     });
     await ref.child(keyToDelete).remove();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Undone! Rs. ${amt.toStringAsFixed(0)} removed.'),
-        backgroundColor: Colors.redAccent,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    _showQuickNotice('Undone! Rs. ${amt.toStringAsFixed(0)} removed.', Colors.redAccent);
   }
 
   Future<void> _deleteTransaction(String key) async {
     final ref = _dbRef;
     if (ref == null) return;
     await ref.child(key).remove();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Record deleted'),
-        backgroundColor: Colors.redAccent,
-        duration: Duration(seconds: 2),
-      ),
-    );
+    _showQuickNotice('Record deleted', Colors.redAccent);
   }
 
   Future<void> _settleCredit(String key) async {
     final ref = _dbRef;
     if (ref == null) return;
     await ref.child(key).update({'settled': true, 'isCredit': false});
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Credit Settled & Added to Cash!'),
-        backgroundColor: Colors.green,
-        duration: Duration(seconds: 2),
-      ),
-    );
+    _showQuickNotice('Credit Settled & Added to Cash!', Colors.green);
   }
 
   double get _todayCashTotal {
@@ -563,119 +517,133 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
   Widget _buildReloadTab() {
     final netColor = _getNetworkColor(_selectedNetwork);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: ['Dialog', 'Mobitel', 'Hutch', 'Airtel'].map((net) {
-              final isSel = _selectedNetwork == net;
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: ChoiceChip(
-                    label: Center(child: Text(net, style: TextStyle(fontSize: 12, color: isSel ? Colors.white : Colors.black87, fontWeight: FontWeight.bold))),
-                    selected: isSel,
-                    selectedColor: _getNetworkColor(net),
-                    onSelected: (_) => setState(() => _selectedNetwork = net),
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: ['Dialog', 'Mobitel', 'Hutch', 'Airtel'].map((net) {
+                    final isSel = _selectedNetwork == net;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: ChoiceChip(
+                          label: Center(child: Text(net, style: TextStyle(fontSize: 12, color: isSel ? Colors.white : Colors.black87, fontWeight: FontWeight.bold))),
+                          selected: isSel,
+                          selectedColor: _getNetworkColor(net),
+                          onSelected: (_) => setState(() => _selectedNetwork = net),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  maxLength: 10,
+                  onChanged: _detectNetwork,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                  decoration: InputDecoration(
+                    labelText: 'Customer Mobile Number',
+                    hintText: '07XXXXXXXX',
+                    prefixIcon: Icon(Icons.phone_android, color: netColor),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _phoneController,
-            keyboardType: TextInputType.phone,
-            maxLength: 10,
-            onChanged: _detectNetwork,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5),
-            decoration: InputDecoration(
-              labelText: 'Customer Mobile Number',
-              hintText: '07XXXXXXXX',
-              prefixIcon: Icon(Icons.phone_android, color: netColor),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _amountController,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  decoration: InputDecoration(
+                    labelText: 'Reload Amount (Rs.)',
+                    prefixIcon: const Icon(Icons.payments_outlined),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [50, 100, 150, 200, 300, 500, 1000].map((amt) {
+                    return ActionChip(
+                      label: Text('Rs. $amt', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      onPressed: () => setState(() => _amountController.text = amt.toString()),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  elevation: 0,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  child: SwitchListTile(
+                    title: const Text('Mark as Credit', style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: const Text('Customer will pay later'),
+                    value: _isCredit,
+                    activeColor: Colors.orange.shade800,
+                    onChanged: (val) => setState(() => _isCredit = val),
+                  ),
+                ),
+                if (_isCredit) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _customerNameController,
+                    decoration: InputDecoration(
+                      labelText: 'Customer Name (Optional)',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _amountController,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            decoration: InputDecoration(
-              labelText: 'Reload Amount (Rs.)',
-              prefixIcon: const Icon(Icons.payments_outlined),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [50, 100, 150, 200, 300, 500, 1000].map((amt) {
-              return ActionChip(
-                label: Text('Rs. $amt', style: const TextStyle(fontWeight: FontWeight.bold)),
-                onPressed: () => setState(() => _amountController.text = amt.toString()),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 10),
-          Card(
-            elevation: 0,
-            color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            child: SwitchListTile(
-              title: const Text('Mark as Credit', style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text('Customer will pay later'),
-              value: _isCredit,
-              activeColor: Colors.orange.shade800,
-              onChanged: (val) => setState(() => _isCredit = val),
-            ),
-          ),
-          if (_isCredit) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _customerNameController,
-              decoration: InputDecoration(
-                labelText: 'Customer Name (Optional)',
-                prefixIcon: const Icon(Icons.person_outline),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          color: const Color(0xFFF4F6FA),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: netColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _isLoading ? null : () => _initiateReload(dialUssd: true),
+                icon: const Icon(Icons.call),
+                label: Text(
+                  'SEND ${_selectedNetwork.toUpperCase()} RELOAD',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: netColor,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: _isLoading ? null : () => _initiateReload(dialUssd: true),
-            icon: const Icon(Icons.call),
-            label: Text(
-              'SEND ${_selectedNetwork.toUpperCase()} RELOAD',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _isLoading ? null : () => _initiateReload(dialUssd: false),
+                icon: const Icon(Icons.save_alt),
+                label: const Text('Save Record Only (Machine Reload)'),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: _isLoading ? null : () => _initiateReload(dialUssd: false),
-            icon: const Icon(Icons.save_alt),
-            label: const Text('Save Record Only (Machine Reload)'),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
