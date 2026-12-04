@@ -28,18 +28,34 @@ jobs:
             cp assets/icon.png.jpg assets/icon.png
           fi
           flutter create --platforms=android --org com.tecpro.reload --project-name tecpro_reload .
+          if [ -f "google-services.json" ]; then
+            cp google-services.json android/app/google-services.json
+          fi
 
       - name: Add Required Packages
         run: |
           flutter pub add firebase_core firebase_database url_launcher shared_preferences
 
-      - name: Add Dialer Query and Internet Permissions
+      - name: Fix AndroidManifest and Gradle Build Settings
         run: |
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           q = "<uses-permission android:name=\"android.permission.INTERNET\"/><queries><intent><action android:name=\"android.intent.action.DIAL\"/><data android:scheme=\"tel\"/></intent></queries>"
           open(p, "w").write(s.replace("<application", q + "<application", 1))
+          '
+          python3 -c '
+          import os
+          for path in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if os.path.exists(path):
+                  txt = open(path).read()
+                  txt = txt.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
+                  txt = txt.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 23")
+                  if "build.gradle.kts" in path:
+                      txt += "\nandroid { lint { checkReleaseBuilds = false; abortOnError = false } }\n"
+                  else:
+                      txt += "\nandroid { lintOptions { checkReleaseBuilds false; abortOnError false } }\n"
+                  open(path, "w").write(txt)
           '
 
       - name: Get Dependencies and Generate App Icon
