@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -67,6 +68,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   String? _lastSavedKey;
   double? _lastSavedAmount;
   String? _lastSavedPhone;
+  Timer? _undoHideTimer;
 
   final _ussdControllers = {
     'Dialog': TextEditingController(text: '*123*{num}*{amt}*{pin}#'),
@@ -97,6 +99,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
   @override
   void dispose() {
+    _undoHideTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _phoneController.dispose();
     _amountController.dispose();
@@ -134,7 +137,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('USSD & PIN Settings Saved!'), backgroundColor: Colors.green),
+      const SnackBar(
+        content: Text('USSD & PIN Settings Saved!'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 2),
+      ),
     );
   }
 
@@ -217,7 +224,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
     if (phone.length < 9 || amountText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid mobile number and amount'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Please enter a valid mobile number and amount'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ),
       );
       return;
     }
@@ -282,7 +293,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
               setState(() => _pendingReload = null);
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reload Cancelled - Amount NOT added'), backgroundColor: Colors.orange),
+                const SnackBar(
+                  content: Text('Reload Cancelled - Amount NOT added'),
+                  backgroundColor: Colors.orange,
+                  duration: Duration(seconds: 2),
+                ),
               );
             },
             icon: const Icon(Icons.close, color: Colors.red),
@@ -310,7 +325,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     final ref = _dbRef;
     if (ref == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Firebase not connected!'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Firebase not connected!'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ),
       );
       return;
     }
@@ -319,6 +338,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       final newRef = ref.push();
       await newRef.set(recordData);
 
+      _undoHideTimer?.cancel();
       setState(() {
         _lastSavedKey = newRef.key;
         _lastSavedAmount = (recordData['amount'] as num).toDouble();
@@ -326,24 +346,34 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         _clearInputFields();
       });
 
+      // Auto-hide top UNDO button after 10 seconds
+      _undoHideTimer = Timer(const Duration(seconds: 10), () {
+        if (mounted) {
+          setState(() {
+            _lastSavedKey = null;
+            _lastSavedAmount = null;
+            _lastSavedPhone = null;
+          });
+        }
+      });
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          duration: const Duration(seconds: 12),
+          duration: const Duration(seconds: 2),
           backgroundColor: const Color(0xFF1B5E20),
           content: Text('Saved Rs. ${_lastSavedAmount!.toStringAsFixed(0)} ($_lastSavedPhone)'),
-          action: SnackBarAction(
-            label: 'UNDO',
-            textColor: Colors.yellowAccent,
-            onPressed: _undoLastReload,
-          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Save Error: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Save Error: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -353,6 +383,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   Future<void> _undoLastReload() async {
     final ref = _dbRef;
     if (_lastSavedKey == null || ref == null) return;
+    _undoHideTimer?.cancel();
     final keyToDelete = _lastSavedKey!;
     final amt = _lastSavedAmount ?? 0;
     setState(() {
@@ -362,10 +393,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     });
     await ref.child(keyToDelete).remove();
     if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Undone! Rs. ${amt.toStringAsFixed(0)} removed.'),
         backgroundColor: Colors.redAccent,
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -376,7 +409,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     await ref.child(key).remove();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Record deleted'), backgroundColor: Colors.redAccent),
+      const SnackBar(
+        content: Text('Record deleted'),
+        backgroundColor: Colors.redAccent,
+        duration: Duration(seconds: 2),
+      ),
     );
   }
 
@@ -386,7 +423,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     await ref.child(key).update({'settled': true, 'isCredit': false});
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Credit Settled & Added to Cash!'), backgroundColor: Colors.green),
+      const SnackBar(
+        content: Text('Credit Settled & Added to Cash!'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 2),
+      ),
     );
   }
 
