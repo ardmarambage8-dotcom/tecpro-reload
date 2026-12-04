@@ -57,6 +57,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   final _phoneController = TextEditingController();
   final _amountController = TextEditingController();
   final _customerNameController = TextEditingController();
+  final ScrollController _reloadScrollController = ScrollController();
 
   String _selectedNetwork = 'Dialog';
   bool _isCredit = false;
@@ -67,7 +68,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
 
   String? _lastSavedKey;
   double? _lastSavedAmount;
-  String? _lastSavedPhone;
   Timer? _undoHideTimer;
 
   final _ussdControllers = {
@@ -104,19 +104,52 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     _phoneController.dispose();
     _amountController.dispose();
     _customerNameController.dispose();
+    _reloadScrollController.dispose();
     super.dispose();
   }
 
-  void _showQuickNotice(String message, Color bgColor) {
+  void _showNoticePopup({
+    required String title,
+    required String message,
+    required IconData icon,
+    required Color color,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: bgColor,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        duration: const Duration(seconds: 2),
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        contentPadding: const EdgeInsets.fromLTRB(20, 22, 20, 14),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: color.withOpacity(0.15),
+              child: Icon(icon, color: color, size: 32),
+            ),
+            const SizedBox(height: 12),
+            Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 6),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15)),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () {
+                  if (Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
+                },
+                child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -149,7 +182,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       await prefs.setString('ussd_$net', _ussdControllers[net]!.text.trim());
       await prefs.setString('pin_$net', _pinControllers[net]!.text.trim());
     }
-    _showQuickNotice('USSD & PIN Settings Saved!', Colors.green);
+    _showNoticePopup(
+      title: 'Settings Saved',
+      message: 'USSD & PIN settings updated successfully.',
+      icon: Icons.check_circle,
+      color: Colors.green,
+    );
   }
 
   void _listenToTransactions() {
@@ -217,12 +255,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         .replaceAll('{pin}', pin);
   }
 
-  void _clearInputFields() {
+  void _clearInputFieldsAndResetScroll() {
     _phoneController.clear();
     _amountController.clear();
     _customerNameController.clear();
     _isCredit = false;
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_reloadScrollController.hasClients) {
+      _reloadScrollController.jumpTo(0.0);
+    }
   }
 
   Future<void> _initiateReload({required bool dialUssd}) async {
@@ -230,7 +271,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     final amountText = _amountController.text.trim();
 
     if (phone.length < 9 || amountText.isEmpty) {
-      _showQuickNotice('Please enter a valid mobile number and amount', Colors.red);
+      _showNoticePopup(
+        title: 'Invalid Input',
+        message: 'Please enter a valid mobile number and amount.',
+        icon: Icons.error_outline,
+        color: Colors.red,
+      );
       return;
     }
 
@@ -248,7 +294,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     };
 
     if (!dialUssd) {
-      await _commitReloadToDatabase(recordData);
+      _pendingReload = recordData;
+      _showReloadConfirmationDialog();
       return;
     }
 
@@ -275,43 +322,67 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.help_outline, color: _getNetworkColor(data['network']), size: 28),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('Reload Status?', style: TextStyle(fontWeight: FontWeight.bold))),
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(
+            children: [
+              Icon(Icons.help_outline, color: _getNetworkColor(data['network']), size: 28),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Reload Success?', style: TextStyle(fontWeight: FontWeight.bold))),
+            ],
+          ),
+          content: Text(
+            '${data['network']}  •  ${data['phone']}\nAmount: Rs. ${data['amount'].toStringAsFixed(0)}\n\nDid the reload succeed?',
+            style: const TextStyle(fontSize: 16),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red, width: 1.5),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _pendingReload = null;
+                        _clearInputFieldsAndResetScroll();
+                      });
+                      Navigator.of(ctx).pop();
+                    },
+                    child: const Text('NO', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () async {
+                      Navigator.of(ctx).pop();
+                      final toSave = _pendingReload;
+                      _pendingReload = null;
+                      if (toSave != null) {
+                        await _commitReloadToDatabase(toSave);
+                      }
+                    },
+                    child: const Text('OK', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
-        content: Text(
-          '${data['network']} - ${data['phone']}\nAmount: Rs. ${data['amount'].toStringAsFixed(0)}\n\nDid the reload succeed?',
-          style: const TextStyle(fontSize: 16),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: () {
-              setState(() => _pendingReload = null);
-              Navigator.pop(ctx);
-              _showQuickNotice('Reload Cancelled - Amount NOT added', Colors.orange);
-            },
-            icon: const Icon(Icons.close, color: Colors.red),
-            label: const Text('FAILED (Cancel)', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final toSave = _pendingReload;
-              _pendingReload = null;
-              if (toSave != null) {
-                await _commitReloadToDatabase(toSave);
-              }
-            },
-            icon: const Icon(Icons.check),
-            label: const Text('SUCCESS (Save)'),
-          ),
-        ],
       ),
     );
   }
@@ -319,7 +390,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
   Future<void> _commitReloadToDatabase(Map<String, dynamic> recordData) async {
     final ref = _dbRef;
     if (ref == null) {
-      _showQuickNotice('Firebase not connected!', Colors.red);
+      _showNoticePopup(
+        title: 'Connection Error',
+        message: 'Firebase is not connected!',
+        icon: Icons.wifi_off,
+        color: Colors.red,
+      );
       return;
     }
     setState(() => _isLoading = true);
@@ -331,8 +407,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       setState(() {
         _lastSavedKey = newRef.key;
         _lastSavedAmount = (recordData['amount'] as num).toDouble();
-        _lastSavedPhone = recordData['phone'];
-        _clearInputFields();
+        _clearInputFieldsAndResetScroll();
       });
 
       _undoHideTimer = Timer(const Duration(seconds: 10), () {
@@ -340,17 +415,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
           setState(() {
             _lastSavedKey = null;
             _lastSavedAmount = null;
-            _lastSavedPhone = null;
           });
         }
       });
-
-      _showQuickNotice(
-        'Saved Rs. ${_lastSavedAmount!.toStringAsFixed(0)} ($_lastSavedPhone)',
-        const Color(0xFF1B5E20),
-      );
     } catch (e) {
-      _showQuickNotice('Save Error: $e', Colors.red);
+      _showNoticePopup(
+        title: 'Save Error',
+        message: '$e',
+        icon: Icons.error,
+        color: Colors.red,
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -365,24 +439,83 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
     setState(() {
       _lastSavedKey = null;
       _lastSavedAmount = null;
-      _lastSavedPhone = null;
     });
     await ref.child(keyToDelete).remove();
-    _showQuickNotice('Undone! Rs. ${amt.toStringAsFixed(0)} removed.', Colors.redAccent);
+    _showNoticePopup(
+      title: 'Undone!',
+      message: 'Rs. ${amt.toStringAsFixed(0)} removed.',
+      icon: Icons.undo,
+      color: Colors.redAccent,
+    );
   }
 
-  Future<void> _deleteTransaction(String key) async {
-    final ref = _dbRef;
-    if (ref == null) return;
-    await ref.child(key).remove();
-    _showQuickNotice('Record deleted', Colors.redAccent);
+  void _confirmDeleteDialog(Map<String, dynamic> tx) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(
+          children: [
+            Icon(Icons.delete_forever, color: Colors.red, size: 28),
+            SizedBox(width: 8),
+            Text('Delete Record?', style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Text(
+          '${tx['network']}  •  ${tx['phone']}\nAmount: Rs. ${(tx['amount'] ?? 0).toStringAsFixed(0)}\n\nDo you want to delete this record?',
+          style: const TextStyle(fontSize: 15),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('NO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    final ref = _dbRef;
+                    if (ref != null && tx['key'] != null) {
+                      await ref.child(tx['key']).remove();
+                    }
+                  },
+                  child: const Text('DELETE', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _settleCredit(String key) async {
     final ref = _dbRef;
     if (ref == null) return;
     await ref.child(key).update({'settled': true, 'isCredit': false});
-    _showQuickNotice('Credit Settled & Added to Cash!', Colors.green);
+    _showNoticePopup(
+      title: 'Credit Settled!',
+      message: 'Amount added to Today Cash.',
+      icon: Icons.paid,
+      color: Colors.green,
+    );
   }
 
   double get _todayCashTotal {
@@ -521,6 +654,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
       children: [
         Expanded(
           child: SingleChildScrollView(
+            controller: _reloadScrollController,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -663,6 +797,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
+            onLongPress: () => _confirmDeleteDialog(Map<String, dynamic>.from(tx)),
             leading: CircleAvatar(
               backgroundColor: _getNetworkColor(tx['network'] ?? ''),
               child: Text((tx['network'] ?? 'R')[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -674,20 +809,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
                   : 'PAID • $timeStr',
               style: TextStyle(color: isCredit ? Colors.red : Colors.green.shade700, fontWeight: FontWeight.w600),
             ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isCredit)
-                  TextButton(
+            trailing: isCredit
+                ? TextButton(
                     onPressed: () => _settleCredit(tx['key']),
                     child: const Text('SETTLE'),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                  onPressed: () => _deleteTransaction(tx['key']),
-                ),
-              ],
-            ),
+                  )
+                : null,
           ),
         );
       },
